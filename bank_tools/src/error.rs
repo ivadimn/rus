@@ -1,21 +1,22 @@
-use std::{io, num::ParseIntError};
+/// Модуль описывающий типы ошибок возникающих при обработке данных
+
+use std::{io};
 
 #[derive(Debug)]
 pub enum DataError {
-    ParseDateError(String, ParseIntError),
-    ParseAmountError(String, ParseIntError),
-    InvalidOperation(String, String),
+    ParseValueError(String),
+    InvalidOperation(String),
+    UnexpectedEndOfFile
 }
 
 impl std::fmt::Display for DataError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            DataError::ParseDateError(fname, err) => 
-                write!(f, "Ошибка при обработке даты: {} в файле {}", err, fname),
-            DataError::ParseAmountError(fname, err) => 
-                write!(f, "Ошибка при обработке суммы: {} в файле {}", err, fname),
-            DataError::InvalidOperation(fname, op) => 
-                write!(f, "Не правильная операция: {} в файле {}", op, fname),
+            DataError::ParseValueError(error) => 
+                write!(f, "Ошибка при обработке данных: {}", error),
+            DataError::InvalidOperation(error) => 
+                write!(f, "Не правильная операция: {}", error),
+            DataError::UnexpectedEndOfFile => write!(f, "Неожиданный конец файла."),
         }
     }
 }
@@ -24,7 +25,8 @@ impl std::fmt::Display for DataError {
 pub enum ToolsError {
     FileOpError(io::Error),
     FileFormatError(String),
-    FileDataError(String, DataError),
+    FileDataError(DataError),
+    InvalidMode(String),
 }
 
 impl std::fmt::Display for ToolsError {
@@ -32,24 +34,39 @@ impl std::fmt::Display for ToolsError {
         match self {
            ToolsError::FileFormatError(fname) => write!(f, "Ошибка формата файла: {}", fname),
            ToolsError::FileOpError(err) => write!(f, "Ошибка: {}", err),
-           ToolsError::FileDataError(fname, describe) => 
-                    write!(f, "Ошибка при обработке файла {}: {}", fname, describe),
+           ToolsError::FileDataError(data_error) => 
+                    write!(f, "Ошибка при обработке файла: {}", data_error),
+            ToolsError::InvalidMode(error) => 
+                    write!(f, "Некорректный режим: {}", error),
         }
     }
+}
+
+impl From<DataError> for ToolsError {
+    fn from(value: DataError) -> Self {
+        Self::FileDataError(value)
+    }
+}
+
+impl std::error::Error for DataError {
+    
 }
 
 impl std::error::Error for ToolsError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
        match self {
-           Self::FileOpError(s) => None,
-           Self::FileFormatError(s) => None,
-           Self::FileDataError(fname, data_error ) => Some()
+           Self::FileOpError(_) => None,
+           Self::FileFormatError(_) => None,
+           Self::InvalidMode(_) => None,
+           Self::FileDataError(data_error ) => Some(data_error),
        } 
     }
 }
 
 impl From<io::Error> for ToolsError {
     fn from(value: io::Error) -> Self {
-        ToolsError::FileOpError(value)
+        Self::FileOpError(value)
     }
 }
+
+

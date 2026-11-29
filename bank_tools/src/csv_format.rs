@@ -1,29 +1,17 @@
-use std::io::{BufRead, BufReader};
-use std::error::Error;
-use std::fs::File;
-use crate::model::Transaction;
-use crate::error::ToolsError;
+/// Модуль выполняет обработку CSV файла
 
+use std::io::{BufRead, BufReader, Read, Write};
+use crate::model::{Operation, Transaction};
+use crate::error::{ToolsError};
+use crate::common::parse_text_line;
 
-pub fn read_csv(file_name: &str) -> Result<Vec<Transaction>, ToolsError> {
+/// Запись списка транзакций из CSV файла
+pub fn read_csv(source: impl Read) -> Result<Vec<Transaction>, ToolsError> {
 
-    let file = File::open(file_name)?;
-    let reader = BufReader::new(file);
+    //let file = File::open(file_name)?;
+    let reader = BufReader::new(source);
+    let mut transactions: Vec<Transaction> = Vec::new();
 
-    // let v: Vec<_> = reader.lines()
-    //     .map(|line| line?)
-    //     .
- 
-    // let iter = reader.lines();
-    
-    // let Some(line) = iter.next() else {
-    //     return Err(ToolsError::FileFormatError(file_name.into()));
-    // };
-    
-    // while let Some(line) = iter.next() {
-    //     let parts = line.;
-    // }
-    
     for (index, line)  in reader.lines().enumerate() {
         if index == 0 {
             continue;
@@ -31,11 +19,28 @@ pub fn read_csv(file_name: &str) -> Result<Vec<Transaction>, ToolsError> {
         let line = line?;
         let parts: Vec<&str> = line.trim().split(',').collect();
         if parts.len() != 4 {
-            return Err(ToolsError::FileFormatError(file_name.into()));
+            return Err(ToolsError::FileFormatError("Не корректный CSV формат".into()));
         }
-        let date_part:Vec<&str> = parts[0].split('-').collect();
-        let year = date_part[0].parse::<u16>();
-    }
+        
+        transactions.push(parse_text_line(parts)?);
 
-    Ok(vec![])
+    }
+    Ok(transactions)
 } 
+
+/// Запись списка транзакций в CSV файл
+pub fn write_to_csv(dest: &mut impl Write , trs: &Vec<Transaction>) -> Result<(), ToolsError> {
+
+    let mut buffer = String::new();
+    buffer.push_str("date,category,kind,amount");
+    for tr in trs {
+        buffer.push_str(&format!("\n{},{},{},{}",
+                tr.date.to_string(), tr.category, 
+                if tr.operation == Operation::Expense {"expense"} else {"income"}, 
+                tr.amount.0.to_string()));
+    } 
+    dest.write_all(buffer.as_bytes())?;
+
+    Ok(())
+}
+
