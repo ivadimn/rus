@@ -27,17 +27,19 @@ pub enum ToolsError {
     FileFormatError(String),
     FileDataError(DataError),
     InvalidMode(String),
+    TransactionsNotEqual(String),
 }
 
 impl std::fmt::Display for ToolsError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-           ToolsError::FileFormatError(fname) => write!(f, "Ошибка формата файла: {}", fname),
-           ToolsError::FileOpError(err) => write!(f, "Ошибка: {}", err),
-           ToolsError::FileDataError(data_error) => 
+            ToolsError::FileFormatError(fname) => write!(f, "Ошибка формата файла: {}", fname),
+            ToolsError::FileOpError(err) => write!(f, "Ошибка: {}", err),
+            ToolsError::FileDataError(data_error) => 
                     write!(f, "Ошибка при обработке файла: {}", data_error),
             ToolsError::InvalidMode(error) => 
                     write!(f, "Некорректный режим: {}", error),
+            ToolsError::TransactionsNotEqual(error) => write!(f, "{}", error),
         }
     }
 }
@@ -58,6 +60,7 @@ impl std::error::Error for ToolsError {
            Self::FileOpError(_) => None,
            Self::FileFormatError(_) => None,
            Self::InvalidMode(_) => None,
+           Self::TransactionsNotEqual(_) => None,
            Self::FileDataError(data_error ) => Some(data_error),
        } 
     }

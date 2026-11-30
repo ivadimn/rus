@@ -39,9 +39,11 @@ fn main() -> Result<(), ToolsError> {
     let list2 = File::open(args[3].as_str())?;
 
     let result = compare(list1, source_format, 
-                                 list2, dest_format)?;
-
-    println!("{}", result);
+                                 list2, dest_format);
+    match result {
+        Ok(_) => println!("Транзакции равны!"),
+        Err(err) => println!("{}", err),
+    }    
 
     Ok(())
 }
