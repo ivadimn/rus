@@ -86,20 +86,23 @@ impl VotingSystem {
     }
 }
 
+struct Foo<'a> {
+    a: u32,
+    b: &'a u32,
+}
+impl Drop for Foo<'_> {
+    fn drop(&mut self) {
+        println!("{}", self.a);
+    }
+}
 
+fn foo(a: &Foo<'_>) {
+    println!("Drop foo {}", a.a);
+}
 
 fn main() {
-    let mut vs = VotingSystem::new();
-        vs.vote_for("C".into());
-        vs.vote_for("Java".into());
-        vs.vote_for("C++".into());
-        vs.vote_for("Java".into());
-        vs.vote_for("Rust".into());
-        vs.vote_for("Rust".into());
-        vs.vote_for("Go".into());
-        vs.vote_for("Julia".into());
-        vs.vote_for("Go".into());
-        vs.vote_for("Rust".into());
-        println!("results: {:?}", vs.get_results());
-        println!("winners: {:?}", vs.get_winners());
+    let x = 13;
+    let b: Box<Foo<'_>> = Box::new(Foo{a: 42, b: &x});
+
+    foo(&b);
 }
