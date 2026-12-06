@@ -3,4 +3,16 @@ name = "threads"
 version = "0.1.0"
 edition = "2024"
 
+[[bin]]
+name = "channels"
+path = "src/bin/channels.rs"
+
+[[bin]]
+name = "tasks"
+path = "src/bin/tasks.rs"
+
+[[bin]]
+name = "study"
+path = "src/bin/study.rs"
+
 [dependencies]
