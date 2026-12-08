@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::{collections::HashMap, intrinsics::saturating_sub, ops::Index};
 
 #[derive(Debug, Clone)]
 pub struct Item {
@@ -16,6 +16,7 @@ pub struct Cell {
 #[derive(Debug)]
 pub enum CellError {
     Full,
+    NotFound,
 }
 
 impl Cell {
@@ -36,7 +37,7 @@ impl Cell {
         Ok(())
     }
 
-    pub fn list_items(self) -> Option<String> {
+    pub fn list_items(&self) -> Option<String> {
         if self.items.is_empty() {
             None
         } else {
@@ -53,6 +54,16 @@ impl Cell {
             )
         } 
     } 
+    pub fn take(&mut self, name: &str) -> Result<Item, CellError> {
+        self.items
+            .iter()
+            .position(|i| i.name == name)
+            .map_or_else(||Err(CellError::NotFound),
+             |i|  {
+                 u32::saturating_sub(self.used_space, 1);
+                 Ok(self.items.remove(i))
+             })
+    }
 }
 
 pub struct Vault {
@@ -75,5 +86,41 @@ impl Vault {
         }
     }
 
-    
+    pub fn put(&mut self, id: u32, item: Item, cell_capacity: u32) -> Result<(), VaultError> {
+        if self.cells.len() >= self.capacity as usize && !self.cells.contains_key(&id) {
+            return Err(VaultError::VaultFull);
+        }
+        let cell = self.cells
+            .entry(id)
+            .or_insert_with(|| Cell::new(cell_capacity));
+        cell.put_item(item).map_err(|_| VaultError::CellFull)
+                
+    }
+
+    pub fn get(&self, id: u32) -> Result<Option<String>, VaultError> {
+        match self.cells.get(&id) {
+            Some(cell) => Ok(cell.list_items()),
+            None => Err(VaultError::CellNotFound),
+        }
+    }
+
+    pub fn list(&self) -> Option<String> {
+        if self.cells.is_empty() {
+            None
+        } else {
+            let keys: Vec<String> = self.cells.keys().map(|id| id.to_string()).collect();
+            Some(format!("Occupied cells {}", keys.join(", ")))
+        }
+    }
+
+    pub fn take(&mut self, id: u32, name: &str) -> Result<Item, VaultError> {
+
+        match self.cells.get(&id) {
+            Some(cell) => Ok(cell.take(name)),
+            None => Err(VaultError::CellNotFound)
+        }
+            
+            
+            
+    }
 }
