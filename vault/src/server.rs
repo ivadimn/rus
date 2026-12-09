@@ -88,7 +88,23 @@ pub fn process_command(input: &str, vault: &mut Vault) -> String {
                 "ERROR: usage GET <id>\n".to_string()
             }
         }
-        Some("LIST") => vault.list().unwrap_or_else(|| "Vault is empty\n".to_string()),
+        Some("TAKE") => {
+            let id = parts.next().and_then(|s| s.parse::<u32>().ok());
+            let name = parts.next();
+            if let (Some(id), Some(name)) = (id, name) {
+                match vault.take(id, name) {
+                    Ok(item) => format!("Из ячейки {} изъято {}, {}\n", id, item.name, item.size),
+                    Err(VaultError::CellNotFound) => "ERROR: cell not found\n".to_string(),
+                    Err(VaultError::ItemNotFound) => "ERROR: item not found\n".to_string(),
+                    _ => "ERROR: unknown\n".to_string(),
+                }
+            } else {
+                "ERROR: usage TAKE <id> <name>\n".to_string()
+            }
+        },
+        Some("LIST") => {
+            format!("{}\n", vault.list().unwrap_or_else(|| "Vault is empty".to_string()))
+        },
         Some("EXIT") => "EXIT\n".to_string(),
         _ => "ERROR: unknown command\n".to_string(),
     }

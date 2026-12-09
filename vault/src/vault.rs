@@ -1,4 +1,4 @@
-use std::{collections::HashMap, intrinsics::saturating_sub, ops::Index};
+use std::{collections::HashMap};
 
 #[derive(Debug, Clone)]
 pub struct Item {
@@ -60,8 +60,9 @@ impl Cell {
             .position(|i| i.name == name)
             .map_or_else(||Err(CellError::NotFound),
              |i|  {
-                 u32::saturating_sub(self.used_space, 1);
-                 Ok(self.items.remove(i))
+                 let item = self.items.remove(i);
+                 self.used_space =  self.used_space.saturating_sub(item.size);
+                 Ok(item)
              })
     }
 }
@@ -76,6 +77,7 @@ pub enum VaultError {
     VaultFull,
     CellFull,
     CellNotFound,
+    ItemNotFound,
 }
 
 impl Vault {
@@ -115,12 +117,101 @@ impl Vault {
 
     pub fn take(&mut self, id: u32, name: &str) -> Result<Item, VaultError> {
 
-        match self.cells.get(&id) {
-            Some(cell) => Ok(cell.take(name)),
+        match self.cells.get_mut(&id) {
+            Some(cell) => {
+                match cell.take(name) {
+                    Ok(item) => Ok(item),
+                    Err(_) => Err(VaultError::ItemNotFound)
+                }
+            },
             None => Err(VaultError::CellNotFound)
         }
-            
-            
-            
+    }
+}
+
+// src/vault.rs 
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_take_item_from_cell() {
+        let mut cell = Cell {
+            items: vec![
+                Item {
+                    name: "gold".to_string(),
+                    size: 10,
+                },
+                Item {
+                    name: "silver".to_string(),
+                    size: 5,
+                },
+            ],
+            capacity: 100,
+            used_space: 15,
+        };
+
+        // берём предмет, который есть
+        let item = cell.take("gold").expect("should take gold");
+        assert_eq!(item.name, "gold");
+        assert_eq!(item.size, 10);
+        assert_eq!(cell.used_space, 5); // used_space уменьшился
+        assert_eq!(cell.items.len(), 1);
+
+        // берём предмет, который остался
+        let item2 = cell.take("silver").expect("should take silver");
+        assert_eq!(item2.name, "silver");
+        assert_eq!(item2.size, 5);
+        assert_eq!(cell.used_space, 0);
+        assert!(cell.items.is_empty());
+
+        // пытаемся взять несуществующий предмет
+        let res = cell.take("diamond");
+        assert!(matches!(res, Err(CellError::NotFound)));
+    }
+
+    #[test]
+    fn test_take_item_from_vault() {
+        let mut vault = Vault {
+            cells: std::collections::HashMap::new(),
+            capacity: 100,
+        };
+
+        vault.cells.insert(
+            1,
+            Cell {
+                items: vec![
+                    Item {
+                        name: "gold".to_string(),
+                        size: 10,
+                    },
+                    Item {
+                        name: "silver".to_string(),
+                        size: 5,
+                    },
+                ],
+                capacity: 100,
+                used_space: 15,
+            },
+        );
+
+        // забираем существующий предмет
+        let item = vault.take(1, "gold").expect("should take gold");
+        assert_eq!(item.name, "gold");
+        assert_eq!(item.size, 10);
+
+        // забираем второй предмет
+        let item2 = vault.take(1, "silver").expect("should take silver");
+        assert_eq!(item2.name, "silver");
+        assert_eq!(item2.size, 5);
+
+        // пытаемся взять из пустой ячейки
+        let res = vault.take(1, "diamond");
+        assert!(matches!(res, Err(VaultError::ItemNotFound)));
+
+        // пытаемся взять из несуществующей ячейки
+        let res = vault.take(2, "gold");
+        assert!(matches!(res, Err(VaultError::CellNotFound)));
     }
 }
