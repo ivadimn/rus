@@ -1,7 +1,10 @@
+use std::collections::VecDeque;
 use std::io::{BufRead, BufReader, Write};
 use std::net::TcpStream;
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 use crate::vault::{Item, Vault, VaultError};
+use rand::Rng;
 
 
 pub fn handle_client(stream: TcpStream, vault: Arc<Mutex<Vault>>) {
@@ -52,6 +55,12 @@ pub fn handle_client(stream: TcpStream, vault: Arc<Mutex<Vault>>) {
 pub fn process_command(input: &str, vault: &mut Vault) -> String {
     let mut parts = input.split_whitespace();
     match parts.next() {
+        Some("PING") => {
+            let mut rng = rand::rng();
+            let delay_sec = rng.random_range(1..=5);
+            std::thread::sleep(Duration::from_secs(delay_sec));
+           "PONG\n".to_string() 
+        },
         Some("PUT") => {
             let id = parts.next().and_then(|s| s.parse::<u32>().ok());
             let name = parts.next();
