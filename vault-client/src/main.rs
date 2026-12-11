@@ -10,25 +10,68 @@ enum ConnectionResult {
     Lost,
 }
  
-fn main() {
-    
-    
+fn main() -> io::Result<()> {
+    let (stream, reader) = connect()?;
+    let stream = Arc::new(Mutex::new(stream));
+    let reader = Arc::new(Mutex::new(reader));
+
+    //keepalive-поток
+    {
+        let mut stream_clone = Arc::clone(&stream);
+        let mut reader_clone = Arc::clone(&reader);
+        thread::spawn(move || {
+           check(&mut stream_clone, &mut reader_clone); 
+        });
+    }
+
+    let stdin = io::stdin();
     loop {
-        match connect() {
-            Ok((stream, reader)) => {
-                println!("Connected to server!");
-                match handle_connection(stream) {
-                    ConnectionResult::Exit => break,
-                    ConnectionResult::Lost => {
-                        println!("Connection lost. Recconecting in 2s...");
-                        thread::sleep(Duration::from_secs(2));
-                    }
-                }
-            },
-            Err(err) => {
-                eprintln!("Connect failed: {}. Retrying in 2s...", err);
-                thread::sleep(Duration::from_secs(2));
-            },
+        print!("vault> ");
+        io::stdout().flush()?;
+
+        let mut input = String::new();
+        stdin.read_line(&mut input)?;
+        let command = input.trim();
+
+        if command.is_empty() {
+            continue;
+        }
+
+        if command.eq_ignore_ascii_case("EXIT") {
+            println!("Bye!");
+            break;
+        }
+
+        let mut s = stream.lock().unwrap();
+        let mut r = reader.lock().unwrap();
+
+        match send_command(&mut *s, &mut *r, command) {
+            Ok(resp) => print!("{}", resp),
+            Err(e) => {
+                eprintln!("Command failed: {}. Reconnecting...", e);
+                let (new_s, new_r) = reconnect();
+                *s = new_s;
+                *r = new_r;
+            }
+        }
+    }
+    Ok(())
+}
+
+fn check(stream: &mut Arc<Mutex<TcpStream>>, reader: &mut Arc<Mutex<BufReader<TcpStream>>>) {
+
+    loop {
+        thread::sleep(Duration::from_secs(10));
+        let mut s = stream.lock().unwrap();
+        let mut r = reader.lock().unwrap();
+        match send_ping(&mut s, &mut r) {
+            Ok(_) => continue,
+            Err(e) => {
+                eprintln!("Keepalive failed: {}. Reconnecting...", e);
+                let (new_s, new_r) = reconnect();
+                *s = new_s;
+                *r = new_r;
+            }            
         }
     }
 }
@@ -74,58 +117,58 @@ fn reconnect() -> (TcpStream, BufReader<TcpStream>) {
     }
 }
 
-fn handle_connection(stream: TcpStream) -> ConnectionResult {
-    let mut reader = BufReader::new(stream.try_clone().unwrap());
-    let stdin = io::stdin();
+// fn handle_connection(stream: TcpStream) -> ConnectionResult {
+//     let mut reader = BufReader::new(stream.try_clone().unwrap());
+//     let stdin = io::stdin();
+// 
+//     //читаем приветствие
+//     let mut line = String::new();
+//     if reader.read_line(&mut line).is_ok() {
+//         print!("{}", line);
+//     }
+// 
+//     loop {
+//         print!("vault> ");
+//         io::stdout().flush().unwrap();
+// 
+//         let mut input = String::new();
+//         if stdin.read_line(&mut input).is_err() {
+//             return ConnectionResult::Lost;
+//         }
+// 
+//         let trimed = input.trim();
+//         if trimed.is_empty() {
+//             continue;
+//         }
+// 
+//         if trimed.eq_ignore_ascii_case("EXIT") {
+//             println!("Bye!");
+//             return ConnectionResult::Exit;
+//         }
+// 
+//         // PING - измеряем задержку
+//         if trimed.eq_ignore_ascii_case("PING") {
+//             match send_ping(&stream, &mut reader) {
+//                 Ok(latency) => println!("PONG (latency: {}ms)", latency),
+//                 Err(e) => {
+//                     println!("ERROR: server unreachable ({})", e);
+//                     return ConnectionResult::Lost;
+//                 },
+//             }
+//             continue;
+//         }
+// 
+//         match send_command(&mut stream, &mut reader, trimed) {
+//             Ok(response) => print!("{}", response),
+//             Err(e) => {
+//                 println!("ERROR: connection lost ({})", e);
+//                 return ConnectionResult::Lost;
+//             },
+//         }
+//     }
+// }
 
-    //читаем приветствие
-    let mut line = String::new();
-    if reader.read_line(&mut line).is_ok() {
-        print!("{}", line);
-    }
-
-    loop {
-        print!("vault> ");
-        io::stdout().flush().unwrap();
-
-        let mut input = String::new();
-        if stdin.read_line(&mut input).is_err() {
-            return ConnectionResult::Lost;
-        }
-
-        let trimed = input.trim();
-        if trimed.is_empty() {
-            continue;
-        }
-
-        if trimed.eq_ignore_ascii_case("EXIT") {
-            println!("Bye!");
-            return ConnectionResult::Exit;
-        }
-
-        // PING - измеряем задержку
-        if trimed.eq_ignore_ascii_case("PING") {
-            match send_ping(&stream, &mut reader) {
-                Ok(latency) => println!("PONG (latency: {}ms)", latency),
-                Err(e) => {
-                    println!("ERROR: server unreachable ({})", e);
-                    return ConnectionResult::Lost;
-                },
-            }
-            continue;
-        }
-
-        match send_command(&stream, &mut reader, trimed) {
-            Ok(response) => print!("{}", response),
-            Err(e) => {
-                println!("ERROR: connection lost ({})", e);
-                return ConnectionResult::Lost;
-            },
-        }
-    }
-}
-
-fn send_ping(mut stream: &TcpStream, reader: &mut BufReader<TcpStream>) -> io::Result<u64> {
+fn send_ping(stream: &mut TcpStream, reader: &mut BufReader<TcpStream>) -> io::Result<u64> {
     let start = Instant::now();
     stream.write_all(b"PING\n")?;
     stream.flush()?;
@@ -149,7 +192,7 @@ fn send_ping(mut stream: &TcpStream, reader: &mut BufReader<TcpStream>) -> io::R
 }
 
 fn send_command(
-    mut stream: &TcpStream,
+    stream: &mut TcpStream,
     reader: &mut BufReader<TcpStream>,
     command: &str
 ) -> io::Result<String>{
