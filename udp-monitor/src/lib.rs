@@ -1,17 +1,15 @@
 mod metrics;
+mod receiver;
 mod sender;
 
-pub fn add(left: u64, right: u64) -> u64 {
-    left + right
-}
+#[cfg(feature = "logging")]
+pub mod logging;
 
-#[cfg(test)]
-mod tests {
-    use super::*;
+#[cfg(not(feature = "logging"))]
+mod logging;
 
-    #[test]
-    fn it_works() {
-        let result = add(2, 2);
-        assert_eq!(result, 4);
-    }
-}
+pub use metrics::RoomMetrics;
+pub use receiver::MetricsReceiver;
+pub use sender::MetricsSender;
+
+//pub use logging;
