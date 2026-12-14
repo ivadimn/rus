@@ -1,48 +1,60 @@
-use udp_monitor::RoomMetrics;
+use udp_monitor::{RoomMetrics, init_logger, debug, info, warn};
 
 fn main() {
-    println!("Демонстрация работы features");
-    println!("===============================");
+     // Инициализируем логирование, если фича включена
+    init_logger();
+    
+    println!("Демонстрация всех features");
+    println!("=============================");
 
+    info!("Начало демонстрации фич");
+    
     // Генерируем тестовые метрики
+    debug!("Генерация тестовых метрик");
     let metrics = RoomMetrics::random();
-
+    
     println!("Сгенерированные метрики:");
     println!("  Температура: {:.1}°C", metrics.temperature);
     println!("  Влажность: {:.1}%", metrics.humidity);
     println!("  Давление: {:.1}hPa", metrics.pressure);
-    println!(
-        "  Дверь: {}",
-        if metrics.door_open {
-            "открыта"
-        } else {
-            "закрыта"
-        }
-    );
+    println!("  Дверь: {}", if metrics.door_open { "открыта" } else { "закрыта" });
+
+    // Логирование в зависимости от состояния
+    if metrics.door_open {
+        warn!("Обнаружена открытая дверь!");
+    }
+    if metrics.temperature > 25.0 {
+        warn!("Температура выше комфортной: {:.1}°C", metrics.temperature);
+    }
 
     // Показываем, какие фичи активны
+    info!("Активные фичи:");
+    
     #[cfg(feature = "random")]
-    println!("\nФича 'random' активна");
-
-    #[cfg(feature = "pretty-output")]
-    println!("Фича 'pretty-output' активна");
+    println!("Фича 'random' активна");
 
     #[cfg(feature = "sqlite")]
-    println!("\nФича 'sqlite' активна");
+    println!("Фича 'sqlite' активна");
+
+    #[cfg(feature = "logging")]
+    println!("Фича 'logging' активна");
 
     #[cfg(not(feature = "random"))]
-    println!("\nФича 'random' отключена");
-
-    #[cfg(not(feature = "pretty-output"))]
-    println!("Фича 'pretty-output' отключена");
+    println!("Фича 'random' отключена");
 
     #[cfg(not(feature = "sqlite"))]
     println!("Фича 'sqlite' отключена");
 
-    // Демонстрация фичи pretty-output
-    #[cfg(feature = "pretty-output")]
+    #[cfg(not(feature = "logging"))]
+    println!("Фича 'logging' отключена");
+
+    // Демонстрация фичи sqlite
+    #[cfg(feature = "sqlite")]
     {
-        println!("\n pretty-output:");
-        println!("{}", metrics.pretty_print());
+        debug!("Генерация SQL-запроса");
+        println!("\n SQL-запрос:");
+        println!("{}", metrics.to_sql());
     }
+
+    info!("Демонстрация завершена");
 }

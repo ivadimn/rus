@@ -12,4 +12,4 @@ pub use metrics::RoomMetrics;
 pub use receiver::MetricsReceiver;
 pub use sender::MetricsSender;
 
-//pub use logging;
+pub use logging::{init_logger};

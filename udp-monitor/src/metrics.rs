@@ -34,25 +34,25 @@ impl RoomMetrics {
     #[cfg(feature = "random")]
     pub fn random() -> Self {
         use rand::Rng;
-        // let mut rng = rand::rng();
-
-        // Self::new(
-        //     rng.random_range(18.0..25.0),
-        //     rng.random_range(30.0..60.0),
-        //     rng.random_range(980.0..1020.0),
-        //     rng.random_range(10.0..30.0),
-        //     rng.random_bool(0.1),
-        // )
-
-        let mut rng = rand::thread_rng();
+        let mut rng = rand::rng();
 
         Self::new(
-            rng.gen_range(18.0..25.0),
-            rng.gen_range(30.0..60.0),
-            rng.gen_range(980.0..1020.0),
-            rng.gen_range(10.0..30.0),
-            rng.gen_bool(0.1), // 10% chance door is open
+            rng.random_range(18.0..25.0),
+            rng.random_range(30.0..60.0),
+            rng.random_range(980.0..1020.0),
+            rng.random_range(10.0..30.0),
+            rng.random_bool(0.1),
         )
+
+        // let mut rng = rand::thread_rng();
+
+        // Self::new(
+        //     rng.gen_range(18.0..25.0),
+        //     rng.gen_range(30.0..60.0),
+        //     rng.gen_range(980.0..1020.0),
+        //     rng.gen_range(10.0..30.0),
+        //     rng.gen_bool(0.1), // 10% chance door is open
+        // )
     }
 
     #[cfg(not(feature = "random"))]
@@ -78,20 +78,18 @@ impl RoomMetrics {
     }
 
     // Дополнительный метод, доступный только с фичей "pretty-output"
-    #[cfg(feature = "pretty-output")]
-    pub fn pretty_print(&self) -> String {
+    #[cfg(feature = "sqlite")]
+    pub fn to_sql(&self) -> String {
         format!(
-            "┌─ Метрики [{} с] ─────────────────\n│ Температура : {:.1}°C\n│ Влажность   : {:.1}%\n│ Давление    : {:.1} hPa\n│ CO2         : {:.1}%\n│ Дверь       : {}\n└──────────────────────────────────",
-            self.timestamp,
-            self.temperature,
-            self.humidity,
-            self.pressure,
-            self.co2_level,
-            if self.door_open {
-                "ОТКРЫТА"
-            } else {
-                "закрыта"
-            }
+            "INSERT INTO metrics (timestamp, temperature, 
+            humidity, pressure, co2_level, door_open) 
+            VALUES ({}, {:.1}, {:.1}, {:.1}, {:.1}, {})",
+            metrics.formatted_time(),
+            metrics.temperature,
+            metrics.humidity,
+            metrics.pressure,
+            metrics.co2_level,
+            metrics.door_open
         )
     }
 }
