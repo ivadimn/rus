@@ -36,17 +36,31 @@ macro_rules! log {
     };
 }
 
+trait Sensor {
+    fn read_event(&self);
+}
+
+struct TemperatureSensor;
+struct DoorSensor;
+
+impl Sensor for TemperatureSensor {
+    fn read_event(&self) {
+        println!("Температура: 23С");
+    }
+}
+
+impl Sensor for DoorSensor {
+    fn read_event(&self) {
+        println!("Дверь открыта");
+    }
+}
+
 fn main() {
-    print_pair(1, 2);             // → 1, 2
-    print_pair("hello", "world"); // → hello, world
+    let sensors: Vec<Box<dyn Sensor>> = 
+        vec![Box::new(TemperatureSensor),
+            Box::new(DoorSensor),];
 
-    let numbers = vec![34, 50, 25, 100, 65];
-    println!("{}", largest(&numbers)); // → 100
-    
-    let chars = vec!['y', 'm', 'a', 'q'];
-    println!("{}", largest(&chars));   // → y
-
-    say_hello!();
-    say!("Привет Rust macro");
-    log!("DEBUG", "Ошибка");
+    for sensor in sensors {
+        sensor.read_event();
+    }
 }
