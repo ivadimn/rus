@@ -1,8 +1,18 @@
 use crate::{RoomMetrics, init_logger, info, error, debug, trace, warn};
 use bincode;
-use std::net::UdpSocket;
+use std::net::{UdpSocket, SocketAddr};
 use std::sync::mpsc;
 use std::thread;
+
+
+pub trait Receiver: Send + Sync {
+    fn start_with_channel(
+        self: Box<Self>
+    ) -> (
+        thread::JoinHandle<()>,
+        mpsc::Receiver<(RoomMetrics, SocketAddr)>
+    );
+}
 
 pub struct MetricsReceiver {
     pub socket: UdpSocket,
@@ -83,5 +93,17 @@ impl MetricsReceiver {
         
         info!("Цикл приёма данных завершён. Обработано пакетов: {}", packet_count);
         Ok(())
+    }
+}
+
+impl Receiver for MetricsReceiver {
+    fn start_with_channel(
+        self: Box<Self>
+    ) -> (
+        thread::JoinHandle<()>,
+        mpsc::Receiver<(RoomMetrics, SocketAddr)>
+    )
+    {
+        MetricsReceiver::start_with_channel(*self)
     }
 }

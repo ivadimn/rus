@@ -4,7 +4,9 @@
 #![allow(unused_mut)]
 
 
-use std::fmt::Display;
+use std::{fmt::Display, io::Write};
+use std::time::{ Instant, self };
+use chrono::{DateTime, Utc};
 
 fn print_pair<T: Display>(a: T, b: T) {
     // ваш код здесь
@@ -52,6 +54,28 @@ impl Sensor for TemperatureSensor {
 impl Sensor for DoorSensor {
     fn read_event(&self) {
         println!("Дверь открыта");
+    }
+}
+
+trait Logger {
+    fn log(&self, message: &str);
+    fn momemt() -> String {
+        
+    }
+}
+
+struct ConsoleLogger {
+    dest: dyn Write,
+}
+
+struct MemoryLogger {
+    dest: Vec<String>,
+}
+
+impl Logger for ConsoleLogger {
+    fn log(&self, message: &str) {
+        let ins;
+        
     }
 }
 
