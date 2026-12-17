@@ -6,6 +6,7 @@
 
 use std::{fmt::Display, io::Write};
 use std::time::{ Instant, self };
+
 use chrono::{DateTime, Utc};
 
 fn print_pair<T: Display>(a: T, b: T) {
@@ -58,33 +59,75 @@ impl Sensor for DoorSensor {
 }
 
 trait Logger {
-    fn log(&self, message: &str);
-    fn momemt() -> String {
-        
+    fn log(&mut self, message: &str);
+    fn now(&self) -> String {
+        let now: DateTime<Utc> = Utc::now();
+        // Форматирование по произвольному шаблону
+        //let formatted = now.format("%Y-%m-%d %H:%M:%S").to_string();
+        // Готовый формат RFC 3339
+        now.to_rfc3339()
     }
 }
 
 struct ConsoleLogger {
-    dest: dyn Write,
+    dest: Box<dyn Write>,
+    formatter: Option<Box<dyn Fn(&str) -> String>>,
 }
 
 struct MemoryLogger {
     dest: Vec<String>,
+    formatter: Option<Box<dyn Fn(&str) -> String>>,
 }
 
 impl Logger for ConsoleLogger {
-    fn log(&self, message: &str) {
-        let ins;
-        
+    fn log(&mut self, message: &str) {
+        let now  = self.now();
+        let msg = match &self.formatter {
+            Some(formatter) => formatter(message),
+            None => message.to_string(),
+        };
+        let _ = writeln!(&mut self.dest, "{} {}", now, msg);
+    }
+}
+
+impl Logger for MemoryLogger {
+    fn log(&mut self, message: &str) {
+        let now = self.now();
+        let msg = match &self.formatter {
+            Some(formatter) => formatter(message),
+            None => message.to_string(),
+        };
+        self.dest.push(format!("{} {}", now, msg));
+    }
+}
+
+impl ConsoleLogger {
+    fn new(formatter: Option<Box<dyn Fn(&str)-> String>>) -> Self {
+        Self {
+            dest: Box::new(std::io::stdout()),
+            formatter
+        }
+    }
+}
+
+impl MemoryLogger {
+    fn new(formatter: Option<Box<dyn Fn(&str)-> String>>) -> Self {
+        Self {
+            dest: Vec::new(),
+            formatter
+        }
     }
 }
 
 fn main() {
-    let sensors: Vec<Box<dyn Sensor>> = 
-        vec![Box::new(TemperatureSensor),
-            Box::new(DoorSensor),];
 
-    for sensor in sensors {
-        sensor.read_event();
+    let formater = |msg: &str| msg.to_uppercase();
+    
+    let mut logs: Vec<Box<dyn Logger>> = 
+        vec![Box::new(ConsoleLogger::new(Some(Box::new(formater))) ),
+            Box::new(MemoryLogger::new(Some(Box::new(formater))) )];
+
+    for log in logs.iter_mut() {
+        log.log("message to logger");
     }
 }
