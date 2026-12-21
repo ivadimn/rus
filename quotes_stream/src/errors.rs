@@ -17,3 +17,9 @@ impl Display for StreamError {
 }
 
 impl Error for StreamError { }
+
+impl From<std::io::Error> for StreamError {
+    fn from(value: std::io::Error) -> Self {
+        Self::IOError(value)
+    }
+}
